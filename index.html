@@ -1,0 +1,789 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#ffffff">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Tracker">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%231d5fd1'/%3E%3Cpath d='M14 26v12M20 22v20M44 22v20M50 26v12M20 32h24' stroke='white' stroke-width='5' stroke-linecap='round'/%3E%3C/svg%3E">
+<title>Gewicht &amp; Training</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:wght@500;600;700&family=Inter:wght@400;500;600&display=swap">
+<style>
+/* Layout: one narrow column, sticky top bar with three tabs; forms first, charts second, history last. */
+:root {
+  --bg: #f3f5f7;
+  --surface: #ffffff;
+  --fg: #16202b;
+  --muted: #5d6b7a;
+  --line: #dde3ea;
+  --accent: #1d5fd1;
+  --accent-ink: #ffffff;
+  --accent-soft: #e3ecfb;
+  --avg: #d9662b;
+  --good: #1f8a5b;
+  --bad: #c2412d;
+  --font-display: "Barlow Semi Condensed", "Arial Narrow", system-ui, sans-serif;
+  --font-body: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --radius: 10px;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0f151c; --surface: #18212b; --fg: #e8eef4; --muted: #95a3b2; --line: #2a3643;
+    --accent: #6b9cf0; --accent-ink: #0b1220; --accent-soft: #1e2d45; --avg: #f08a52;
+    --good: #4cc28c; --bad: #f07a66; color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0f151c; --surface: #18212b; --fg: #e8eef4; --muted: #95a3b2; --line: #2a3643;
+  --accent: #6b9cf0; --accent-ink: #0b1220; --accent-soft: #1e2d45; --avg: #f08a52;
+  --good: #4cc28c; --bad: #f07a66; color-scheme: dark;
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { background: var(--bg); color: var(--fg); font-family: var(--font-body); font-size: 15px; line-height: 1.45; }
+body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-area-inset-top, 0px); z-index: 10; background: var(--surface); }
+.wrap { max-width: 720px; margin: 0 auto; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+header { position: sticky; top: env(safe-area-inset-top, 0px); z-index: 5; background: var(--surface); border-bottom: 1px solid var(--line); }
+.bar { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding-block: 10px 0; }
+h1 { font-family: var(--font-display); font-weight: 700; font-size: 1.35rem; margin: 0; letter-spacing: .01em; }
+.status { font-size: .78rem; color: var(--muted); display: flex; align-items: center; gap: 6px; white-space: nowrap; }
+.status i { width: 8px; height: 8px; border-radius: 50%; background: var(--muted); display: inline-block; }
+.status.ok i { background: var(--good); }
+.status.err i { background: var(--bad); }
+nav { display: flex; gap: 4px; margin-top: 8px; }
+nav a { flex: 1; text-align: center; padding: 10px 6px; font-family: var(--font-display); font-weight: 600; font-size: 1.02rem; color: var(--muted); text-decoration: none; border-bottom: 3px solid transparent; letter-spacing: .02em; }
+nav a[aria-current="page"] { color: var(--accent); border-bottom-color: var(--accent); }
+nav a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+main { padding-block: 16px 48px; display: grid; gap: 16px; }
+section.panel { display: grid; gap: 16px; }
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 16px; display: grid; gap: 12px; min-width: 0; }
+h2 { font-family: var(--font-display); font-weight: 600; font-size: 1.15rem; margin: 0; letter-spacing: .01em; }
+.label { font-size: .72rem; text-transform: uppercase; letter-spacing: .07em; color: var(--muted); font-weight: 600; }
+label { display: grid; gap: 4px; font-size: .78rem; color: var(--muted); font-weight: 500; min-width: 0; }
+input, select { font: inherit; font-size: 16px; color: var(--fg); background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 10px 10px; width: 100%; min-width: 0; }
+input[type="date"] { min-height: 44px; }
+.num { font-variant-numeric: tabular-nums; }
+button { font: inherit; font-weight: 600; border-radius: 8px; border: 1px solid var(--line); background: var(--surface); color: var(--fg); padding: 10px 14px; cursor: pointer; min-height: 44px; }
+button.primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+button.ghost { background: transparent; border-color: transparent; color: var(--muted); padding: 6px 8px; min-height: 36px; }
+button.ghost:hover { color: var(--fg); background: var(--bg); }
+button:disabled { opacity: .5; cursor: not-allowed; }
+.row { display: flex; gap: 10px; flex-wrap: wrap; align-items: end; }
+.row > label { flex: 1 1 140px; }
+.weight-form { display: grid; grid-template-columns: 1fr 1fr auto; gap: 10px; align-items: end; }
+@media (max-width: 460px) { .weight-form { grid-template-columns: 1fr 1fr; } .weight-form button { grid-column: 1 / -1; } }
+.stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
+@media (max-width: 520px) { .stats { grid-template-columns: repeat(2, 1fr); } }
+.stat { display: grid; gap: 2px; }
+.stat b { font-family: var(--font-display); font-size: 1.6rem; font-weight: 600; font-variant-numeric: tabular-nums; line-height: 1.1; }
+.stat small { color: var(--muted); font-size: .75rem; }
+.up { color: var(--bad); } .down { color: var(--good); }
+.seg { display: inline-flex; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+.seg button { border: 0; border-radius: 0; min-height: 34px; padding: 6px 10px; font-size: .82rem; background: transparent; color: var(--muted); }
+.seg button[aria-pressed="true"] { background: var(--accent-soft); color: var(--accent); }
+.chart-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; }
+.chart { width: 100%; min-height: 200px; position: relative; }
+.chart svg { display: block; width: 100%; height: auto; touch-action: pan-y; cursor: crosshair; }
+.tip { position: absolute; top: 4px; pointer-events: none; background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 6px 10px; font-size: .8rem; box-shadow: 0 4px 14px rgba(0,0,0,.12); white-space: nowrap; display: grid; gap: 2px; z-index: 2; }
+.tip-d { color: var(--muted); font-size: .72rem; }
+.tip-r { display: flex; align-items: center; gap: 6px; font-variant-numeric: tabular-nums; }
+.tip-r i { width: 8px; height: 8px; border-radius: 50%; display: inline-block; }
+.tip-r span { color: var(--muted); }
+.chart text { fill: var(--muted); font-family: var(--font-body); font-size: 11px; font-variant-numeric: tabular-nums; }
+.legend { display: flex; gap: 14px; font-size: .78rem; color: var(--muted); flex-wrap: wrap; }
+.legend span::before { content: ""; display: inline-block; width: 14px; height: 3px; border-radius: 2px; background: currentColor; margin-right: 6px; vertical-align: middle; }
+.legend .l1 { color: var(--accent); } .legend .l2 { color: var(--avg); }
+.legend span { color: var(--muted); }
+.legend .l1::before { background: var(--accent); } .legend .l2::before { background: var(--avg); }
+.empty { color: var(--muted); font-size: .9rem; padding: 18px 4px; text-align: center; }
+ul.list { list-style: none; margin: 0; padding: 0; display: grid; }
+ul.list li { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 8px 0; border-top: 1px solid var(--line); min-width: 0; }
+ul.list li:first-child { border-top: 0; }
+.ex-rows { display: grid; gap: 10px; }
+.ex { display: grid; grid-template-columns: minmax(0, 2.2fr) repeat(3, minmax(0, 1fr)) auto; gap: 8px; align-items: end; padding-bottom: 10px; border-bottom: 1px dashed var(--line); }
+.ex .hint { grid-column: 1 / -1; font-size: .78rem; color: var(--muted); margin-top: -2px; }
+.ex .hint:empty { display: none; }
+@media (max-width: 560px) {
+  .ex { grid-template-columns: repeat(3, minmax(0, 1fr)) auto; }
+  .ex .name { grid-column: 1 / -1; }
+}
+.actions { display: flex; gap: 10px; flex-wrap: wrap; }
+.tpl { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.tpl:empty { display: none; }
+.tpl button { min-height: 38px; padding: 6px 14px; border-radius: 999px; background: var(--accent-soft); color: var(--accent); border-color: transparent; font-size: .9rem; }
+.tpl button[aria-pressed="true"] { background: var(--accent); color: var(--accent-ink); }
+.workout { border-top: 1px solid var(--line); padding-top: 12px; display: grid; gap: 6px; }
+.workout:first-child { border-top: 0; padding-top: 0; }
+.workout-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; flex-wrap: wrap; }
+.workout-head strong { font-family: var(--font-display); font-size: 1.05rem; font-weight: 600; }
+.workout-head small { color: var(--muted); }
+.workout table { border-collapse: collapse; width: 100%; font-size: .9rem; }
+.workout td { padding: 3px 0; vertical-align: top; }
+.workout td + td { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; padding-left: 12px; }
+.mini-actions { display: flex; gap: 2px; flex-wrap: wrap; }
+.toast { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(16px + env(safe-area-inset-bottom, 0px)); background: var(--fg); color: var(--bg); padding: 10px 16px; border-radius: 8px; font-size: .9rem; z-index: 20; max-width: calc(100% - 32px); }
+.banner { background: var(--accent-soft); color: var(--fg); border-radius: var(--radius); padding: 12px 14px; font-size: .9rem; }
+.table-wrap { overflow-x: auto; }
+table.hist { border-collapse: collapse; width: 100%; font-size: .9rem; }
+table.hist th { text-align: left; font-size: .72rem; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); font-weight: 600; padding: 6px 8px 6px 0; border-bottom: 1px solid var(--line); }
+table.hist td { padding: 7px 8px 7px 0; border-bottom: 1px solid var(--line); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.login { max-width: 420px; margin: 12vh auto 0; text-align: center; justify-items: center; }
+.login p { margin: 0; color: var(--muted); }
+.login button { width: 100%; }
+.small { font-size: .82rem; color: var(--muted); margin: 0; }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="wrap">
+    <div class="bar">
+      <h1>Gewicht &amp; Training</h1>
+      <div class="status" id="status" role="status"><i></i><span>Verbinde …</span></div>
+    </div>
+    <nav id="nav" hidden>
+      <a href="#gewicht" id="tab-gewicht">Gewicht</a>
+      <a href="#training" id="tab-training">Training</a>
+      <a href="#fortschritt" id="tab-fortschritt">Fortschritt</a>
+    </nav>
+  </div>
+</header>
+
+<main class="wrap">
+  <div class="banner" id="nodb" hidden></div>
+
+  <!-- LOGIN -->
+  <section class="card login" id="login" hidden>
+    <h2>Anmelden</h2>
+    <p>Deine Daten liegen geschützt in deiner eigenen Datenbank. Nur dein Google-Konto hat Zugriff.</p>
+    <button type="button" class="primary" id="login-btn">Mit Google anmelden</button>
+  </section>
+
+  <!-- GEWICHT -->
+  <section class="panel" id="view-gewicht">
+    <form class="card" id="weight-form" autocomplete="off">
+      <h2>Gewicht eintragen</h2>
+      <div class="weight-form">
+        <label>Datum<input type="date" id="w-date" required></label>
+        <label>Gewicht (kg)<input type="text" id="w-kg" class="num" inputmode="decimal" placeholder="z. B. 78,4" required></label>
+        <button class="primary" type="submit" id="w-save">Speichern</button>
+      </div>
+    </form>
+
+    <div class="card">
+      <div class="stats" id="w-stats">
+        <div class="stat"><span class="label">Aktuell</span><b id="s-now">–</b><small id="s-now-d">noch kein Eintrag</small></div>
+        <div class="stat"><span class="label">Ø 7 Tage</span><b id="s-avg">–</b><small>gleitender Schnitt</small></div>
+        <div class="stat"><span class="label">7 Tage</span><b id="s-d7">–</b><small>Veränderung</small></div>
+        <div class="stat"><span class="label">30 Tage</span><b id="s-d30">–</b><small>Veränderung</small></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="chart-head">
+        <h2>Verlauf</h2>
+        <div class="seg" id="w-range" role="group" aria-label="Zeitraum">
+          <button type="button" data-days="30" aria-pressed="false">30 T</button>
+          <button type="button" data-days="90" aria-pressed="true">90 T</button>
+          <button type="button" data-days="365" aria-pressed="false">1 J</button>
+          <button type="button" data-days="0" aria-pressed="false">Alles</button>
+        </div>
+      </div>
+      <div class="chart" id="w-chart"></div>
+      <div class="legend"><span class="l1">Tageswert</span><span class="l2">Ø 7 Tage</span></div>
+    </div>
+
+    <div class="card">
+      <h2>Letzte Einträge</h2>
+      <ul class="list" id="w-list"></ul>
+      <button type="button" class="ghost" id="w-more" hidden>Mehr anzeigen</button>
+    </div>
+  </section>
+
+  <!-- TRAINING -->
+  <section class="panel" id="view-training" hidden>
+    <form class="card" id="t-form" autocomplete="off">
+      <div class="chart-head">
+        <h2 id="t-form-title">Training eintragen</h2>
+        <button type="button" class="ghost" id="t-cancel" hidden>Bearbeiten abbrechen</button>
+      </div>
+      <div class="row">
+        <label>Datum<input type="date" id="t-date" required></label>
+        <label>Bezeichnung (optional)<input type="text" id="t-title" placeholder="z. B. Push, Beine, Ganzkörper"></label>
+      </div>
+      <div class="tpl" id="t-tpls" role="group" aria-label="Trainingstag aus Plan"></div>
+      <div class="ex-rows" id="t-rows"></div>
+      <datalist id="ex-names"></datalist>
+      <div class="actions">
+        <button type="button" id="t-add">+ Übung</button>
+        <button type="submit" class="primary" id="t-save">Training speichern</button>
+      </div>
+    </form>
+
+    <div class="card">
+      <h2>Letzte Trainings</h2>
+      <div id="t-list" style="display:grid;gap:12px"></div>
+      <button type="button" class="ghost" id="t-more" hidden>Mehr anzeigen</button>
+    </div>
+  </section>
+
+  <!-- FORTSCHRITT -->
+  <section class="panel" id="view-fortschritt" hidden>
+    <div class="card">
+      <label>Übung<select id="p-ex"></select></label>
+      <div class="stats" id="p-stats">
+        <div class="stat"><span class="label">Bestes Gewicht</span><b id="p-max">–</b><small id="p-max-d"></small></div>
+        <div class="stat"><span class="label">Geschätztes 1RM</span><b id="p-1rm">–</b><small>nach Epley</small></div>
+        <div class="stat"><span class="label">Einheiten</span><b id="p-count">–</b><small>mit dieser Übung</small></div>
+        <div class="stat"><span class="label">Zuletzt</span><b id="p-last">–</b><small id="p-last-d"></small></div>
+      </div>
+    </div>
+    <div class="card">
+      <h2>Höchstes Gewicht pro Training</h2>
+      <div class="chart" id="p-chart"></div>
+      <div class="legend"><span class="l1">kg (schwerster Satz)</span><span class="l2">geschätztes 1RM</span></div>
+    </div>
+    <div class="card">
+      <h2>Volumen pro Training</h2>
+      <div class="chart" id="p-vol"></div>
+      <div class="legend"><span class="l1">kg × Wiederholungen × Sätze</span></div>
+    </div>
+    <div class="card">
+      <h2>Verlauf</h2>
+      <div class="table-wrap"><table class="hist"><thead><tr><th>Datum</th><th>Sätze</th><th>Volumen</th></tr></thead><tbody id="p-table"></tbody></table></div>
+    </div>
+  </section>
+
+  <!-- KONTO & DATEN -->
+  <div class="card" id="account" hidden>
+    <h2>Konto &amp; Daten</h2>
+    <p class="small" id="acc-who"></p>
+    <div class="actions">
+      <button type="button" id="imp-btn">Daten importieren</button>
+      <button type="button" id="exp-btn">Backup herunterladen</button>
+      <button type="button" class="ghost" id="logout-btn">Abmelden</button>
+    </div>
+    <input type="file" id="imp-file" accept="application/json,.json" hidden>
+    <p class="small">Import liest eine JSON-Datei (z.&nbsp;B. den Export aus dem alten Tracker oder ein Backup). Gleiche Einträge werden überschrieben, nichts wird gelöscht.</p>
+  </div>
+</main>
+
+<div class="toast" id="toast" hidden></div>
+
+<script type="module">
+// ======== FIREBASE-KONFIGURATION: hier deine Werte aus der Firebase-Konsole einfügen ========
+const firebaseConfig = {
+  apiKey: "AIzaSyDx-amOsSsxEIpTpG7waiXixPAvkjyZUww",
+  authDomain: "gymi-9858e.firebaseapp.com",
+  projectId: "gymi-9858e",
+  storageBucket: "gymi-9858e.firebasestorage.app",
+  messagingSenderId: "184584335253",
+  appId: "1:184584335253:web:2aa293b57c3abd243c509c"
+};
+// ==========================================================================================
+
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+import { getAuth, onAuthStateChanged, GoogleAuthProvider, signInWithPopup, signInWithRedirect, signOut, setPersistence, browserLocalPersistence } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+import { initializeFirestore, persistentLocalCache, persistentMultipleTabManager, doc as fDoc, collection as fCol, setDoc, deleteDoc, onSnapshot as fSnap, writeBatch } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+
+(() => {
+  const $ = (id) => document.getElementById(id);
+  const state = { weights: [], workouts: [], templates: [], activeTpl: null, wDays: 90, wShow: 14, tShow: 8, editId: null, db: null, wLoaded: false, tLoaded: false };
+
+  // ---------- helpers ----------
+  const pad = (n) => String(n).padStart(2, "0");
+  const today = () => { const d = new Date(); return d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate()); };
+  const parseDate = (s) => { const [y, m, d] = s.split("-").map(Number); return new Date(y, m - 1, d); };
+  const dayMs = 86400000;
+  const fmtDate = (s, withYear) => { const d = parseDate(s); return d.toLocaleDateString("de-DE", withYear ? { day: "2-digit", month: "2-digit", year: "numeric" } : { weekday: "short", day: "2-digit", month: "2-digit" }); };
+  const fmtNum = (n, dec = 1) => n == null || isNaN(n) ? "–" : n.toLocaleString("de-DE", { minimumFractionDigits: dec, maximumFractionDigits: dec });
+  const fmtKg = (n) => n == null ? "–" : n.toLocaleString("de-DE", { maximumFractionDigits: 2 });
+  const parseNum = (s) => { if (s == null) return NaN; const t = String(s).trim().replace(",", "."); return t === "" ? NaN : Number(t); };
+  const el = (tag, props = {}, ...kids) => { const e = document.createElement(tag); for (const [k, v] of Object.entries(props)) { if (k === "class") e.className = v; else if (k === "text") e.textContent = v; else if (k.startsWith("on")) e.addEventListener(k.slice(2), v); else e.setAttribute(k, v); } for (const c of kids) if (c != null) e.append(c); return e; };
+  let toastT;
+  const toast = (msg) => { const t = $("toast"); t.textContent = msg; t.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => (t.hidden = true), 2200); };
+  const setStatus = (cls, msg) => { const s = $("status"); s.className = "status " + cls; s.querySelector("span").textContent = msg; };
+  const errMsg = (e) => {
+    const c = e && e.code;
+    if (c === "permission-denied" || c === "invalid_argument") return "Speichern abgelehnt: kein Zugriff mit diesem Konto.";
+    if (c === "quota_exceeded") return "Speicher voll. Lösche alte Einträge.";
+    if (c === "resource_exhausted") return "Zu viele Anfragen. Versuch es gleich nochmal.";
+    return "Speichern fehlgeschlagen. Prüfe die Verbindung und versuch es nochmal.";
+  };
+  async function write(fn) {
+    if (!state.db) { toast("Keine Datenbank verfügbar."); return false; }
+    try { await fn(state.db); return true; }
+    catch (e) {
+      if (e && e.code === "unavailable") { await new Promise((r) => setTimeout(r, 400 + Math.random() * 600)); try { await fn(state.db); return true; } catch (e2) { toast(errMsg(e2)); return false; } }
+      toast(errMsg(e)); return false;
+    }
+  }
+
+  // ---------- routing ----------
+  const views = ["gewicht", "training", "fortschritt"];
+  function route() {
+    const h = location.hash.replace("#", "");
+    const v = views.includes(h) ? h : "gewicht";
+    for (const name of views) {
+      $("view-" + name).hidden = name !== v;
+      const tab = $("tab-" + name);
+      if (name === v) tab.setAttribute("aria-current", "page"); else tab.removeAttribute("aria-current");
+    }
+    state.view = v;
+    renderAll();
+  }
+  window.addEventListener("hashchange", route);
+
+  // ---------- SVG chart ----------
+  // series: [{points:[{x,y}], color, width, dots, bars}]
+  function chart(container, series, opts = {}) {
+    const W = Math.max(280, Math.round(container.clientWidth || 600));
+    const H = opts.height || (W < 480 ? 200 : 240);
+    const m = { l: 40, r: 12, t: 12, b: 26 };
+    const all = series.flatMap((s) => s.points);
+    if (!all.length) { container.replaceChildren(el("div", { class: "empty", text: opts.empty || "Noch keine Daten." })); return; }
+    let x0 = Math.min(...all.map((p) => p.x)), x1 = Math.max(...all.map((p) => p.x));
+    if (opts.xMin != null) x0 = Math.min(x0, opts.xMin);
+    if (x1 - x0 < dayMs * 2) { x0 -= dayMs * 2; x1 += dayMs * 2; }
+    let y0 = Math.min(...all.map((p) => p.y)), y1 = Math.max(...all.map((p) => p.y));
+    if (opts.zero) y0 = 0;
+    // nice ticks
+    const span = Math.max(y1 - y0, opts.minSpan || 1);
+    const rawStep = span / 4;
+    const mag = Math.pow(10, Math.floor(Math.log10(rawStep)));
+    const step = [1, 2, 2.5, 5, 10].map((f) => f * mag).find((s) => s >= rawStep) || rawStep;
+    let lo = Math.floor(y0 / step) * step, hi = Math.ceil(y1 / step) * step;
+    if (hi === lo) { hi += step; if (!opts.zero) lo -= step; }
+    const bars = series.some((s) => s.bars);
+    const padX = bars ? (W - m.l - m.r) / Math.max(8, all.length * 2) : 0;
+    const X = (x) => m.l + padX + (x - x0) / (x1 - x0 || 1) * (W - m.l - m.r - 2 * padX);
+    const Y = (y) => m.t + (1 - (y - lo) / (hi - lo)) * (H - m.t - m.b);
+    let s = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${opts.label || "Diagramm"}">`;
+    for (let v = lo; v <= hi + step / 2; v += step) {
+      const y = Y(v).toFixed(1);
+      s += `<line x1="${m.l}" x2="${W - m.r}" y1="${y}" y2="${y}" stroke="var(--line)" stroke-width="1"/>`;
+      s += `<text x="${m.l - 6}" y="${(+y + 4).toFixed(1)}" text-anchor="end">${fmtTick(v, step)}</text>`;
+    }
+    // x ticks: up to 5 dates
+    const n = W < 480 ? 3 : 5;
+    for (let i = 0; i < n; i++) {
+      const xv = x0 + (x1 - x0) * (i / (n - 1));
+      const d = new Date(xv);
+      const anchor = i === 0 ? "start" : i === n - 1 ? "end" : "middle";
+      const lbl = d.toLocaleDateString("de-DE", (x1 - x0) > 300 * dayMs ? { month: "short", year: "2-digit" } : { day: "2-digit", month: "2-digit" });
+      s += `<text x="${(i === 0 ? m.l : i === n - 1 ? W - m.r : X(xv)).toFixed(1)}" y="${H - 6}" text-anchor="${anchor}">${lbl}</text>`;
+    }
+    for (const se of series) {
+      const pts = se.points.slice().sort((a, b) => a.x - b.x);
+      if (se.bars) {
+        const bw = Math.max(3, Math.min(22, (W - m.l - m.r) / Math.max(pts.length, 1) * 0.6));
+        for (const p of pts) {
+          const x = X(p.x) - bw / 2, y = Y(p.y), h = Y(lo) - y, r = Math.min(4, bw / 2, h);
+          s += `<path d="M${x.toFixed(1)} ${(y + h).toFixed(1)} L${x.toFixed(1)} ${(y + r).toFixed(1)} Q${x.toFixed(1)} ${y.toFixed(1)} ${(x + r).toFixed(1)} ${y.toFixed(1)} L${(x + bw - r).toFixed(1)} ${y.toFixed(1)} Q${(x + bw).toFixed(1)} ${y.toFixed(1)} ${(x + bw).toFixed(1)} ${(y + r).toFixed(1)} L${(x + bw).toFixed(1)} ${(y + h).toFixed(1)} Z" fill="${se.color}"/>`;
+        }
+        continue;
+      }
+      if (pts.length > 1) {
+        const d = pts.map((p, i) => (i ? "L" : "M") + X(p.x).toFixed(1) + " " + Y(p.y).toFixed(1)).join(" ");
+        if (se.area) s += `<path d="${d} L${X(pts[pts.length - 1].x).toFixed(1)} ${Y(lo).toFixed(1)} L${X(pts[0].x).toFixed(1)} ${Y(lo).toFixed(1)} Z" fill="${se.color}" opacity=".08"/>`;
+        s += `<path d="${d}" fill="none" stroke="${se.color}" stroke-width="${se.width || 2}" stroke-linejoin="round" stroke-linecap="round"${se.dash ? ' stroke-dasharray="4 4"' : ""}/>`;
+      }
+      if (se.dots && pts.length <= 60) for (const p of pts) s += `<circle cx="${X(p.x).toFixed(1)}" cy="${Y(p.y).toFixed(1)}" r="4" fill="${se.color}" stroke="var(--surface)" stroke-width="2"/>`;
+      if (se.endpoint && pts.length) { const p = pts[pts.length - 1]; s += `<circle cx="${X(p.x).toFixed(1)}" cy="${Y(p.y).toFixed(1)}" r="5" fill="var(--surface)" stroke="${se.color}" stroke-width="2.5"/>`; }
+    }
+    s += `<line class="xh" x1="0" x2="0" y1="${m.t}" y2="${H - m.b}" stroke="var(--muted)" stroke-width="1" stroke-dasharray="3 3" style="visibility:hidden"/>`;
+    s += "</svg>";
+    container.innerHTML = s;
+    // tap / hover layer: snap to nearest date, tooltip with every series at that date
+    const svg = container.querySelector("svg"), xh = svg.querySelector(".xh");
+    const tip = el("div", { class: "tip" }); tip.hidden = true; container.append(tip);
+    const xs = [...new Set(all.map((p) => p.x))].sort((a, b) => a - b);
+    const show = (e) => {
+      const r = svg.getBoundingClientRect();
+      const vx = (e.clientX - r.left) * W / r.width;
+      let best = xs[0]; for (const x of xs) if (Math.abs(X(x) - vx) < Math.abs(X(best) - vx)) best = x;
+      const px = X(best);
+      xh.setAttribute("x1", px); xh.setAttribute("x2", px); xh.style.visibility = "visible";
+      tip.replaceChildren(el("div", { class: "tip-d", text: new Date(best).toLocaleDateString("de-DE", { weekday: "short", day: "2-digit", month: "2-digit", year: "numeric" }) }));
+      for (const se of series.slice().reverse()) {
+        const p = se.points.find((q) => q.x === best); if (!p) continue;
+        const dot = el("i"); dot.style.background = se.color;
+        tip.append(el("div", { class: "tip-r" }, dot, el("b", { text: (se.fmt || ((v) => fmtNum(v) + " kg"))(p.y) }), el("span", { text: se.name || "" })));
+      }
+      tip.hidden = false;
+      const scale = r.width / W, cw = container.clientWidth;
+      let left = px * scale + 12; if (left + tip.offsetWidth > cw) left = px * scale - 12 - tip.offsetWidth;
+      tip.style.left = Math.max(0, left) + "px";
+    };
+    svg.addEventListener("pointermove", show);
+    svg.addEventListener("pointerdown", show);
+    svg.addEventListener("pointerleave", (e) => { if (e.pointerType === "mouse") { tip.hidden = true; xh.style.visibility = "hidden"; } });
+  }
+  function fmtTick(v, step) { const dec = step < 1 ? (step < 0.5 ? 2 : 1) : 0; return v >= 10000 ? (v / 1000).toLocaleString("de-DE", { maximumFractionDigits: 1 }) + "k" : v.toLocaleString("de-DE", { minimumFractionDigits: dec, maximumFractionDigits: dec }); }
+
+  // ---------- WEIGHT ----------
+  function movingAvg(ws) {
+    // average of all entries in the 7 days ending on each entry's date
+    return ws.map((w) => { const t = parseDate(w.date).getTime(); const win = ws.filter((o) => { const u = parseDate(o.date).getTime(); return u <= t && u > t - 7 * dayMs; }); return { x: t, y: win.reduce((a, b) => a + b.kg, 0) / win.length }; });
+  }
+  function nearestBefore(ws, t) { let best = null; for (const w of ws) { const u = parseDate(w.date).getTime(); if (u <= t) best = w; } return best; }
+  function renderWeight() {
+    const ws = state.weights.slice().sort((a, b) => a.date.localeCompare(b.date));
+    const last = ws[ws.length - 1];
+    const avg = movingAvg(ws);
+    $("s-now").textContent = last ? fmtNum(last.kg) + " kg" : "–";
+    $("s-now-d").textContent = last ? fmtDate(last.date, true) : (state.wLoaded ? "noch kein Eintrag" : "lädt …");
+    $("s-avg").textContent = avg.length ? fmtNum(avg[avg.length - 1].y) + " kg" : "–";
+    for (const [id, days] of [["s-d7", 7], ["s-d30", 30]]) {
+      const node = $(id); node.className = "";
+      if (!last) { node.textContent = "–"; continue; }
+      const ref = nearestBefore(ws, parseDate(last.date).getTime() - days * dayMs);
+      if (!ref) { node.textContent = "–"; continue; }
+      const d = last.kg - ref.kg;
+      node.textContent = (d > 0 ? "+" : d < 0 ? "−" : "±") + fmtNum(Math.abs(d)) + " kg";
+      node.className = d > 0.05 ? "up" : d < -0.05 ? "down" : "";
+    }
+    // chart
+    const cutoff = state.wDays ? parseDate(today()).getTime() - state.wDays * dayMs : -Infinity;
+    const pts = ws.map((w) => ({ x: parseDate(w.date).getTime(), y: w.kg })).filter((p) => p.x >= cutoff);
+    const apts = avg.filter((p) => p.x >= cutoff);
+    chart($("w-chart"), [
+      { points: pts, color: "var(--accent)", width: 1.5, dots: true, area: true, name: "Tageswert" },
+      { points: apts, color: "var(--avg)", width: 2.5, endpoint: true, name: "Ø 7 Tage" },
+    ], { label: "Gewichtsverlauf in kg", minSpan: 2, empty: state.wLoaded ? "Trag oben dein erstes Gewicht ein, dann erscheint hier der Verlauf." : "Lädt …" });
+    // list
+    const list = $("w-list"); list.replaceChildren();
+    const rev = ws.slice().reverse();
+    rev.slice(0, state.wShow).forEach((w, i) => {
+      const prev = rev[i + 1];
+      const diff = prev ? w.kg - prev.kg : null;
+      list.append(el("li", {},
+        el("span", { text: fmtDate(w.date) }),
+        el("span", { style: "display:flex;align-items:center;gap:10px" },
+          diff != null ? el("small", { class: "num " + (diff > 0.05 ? "up" : diff < -0.05 ? "down" : ""), text: (diff > 0 ? "+" : diff < 0 ? "−" : "±") + fmtNum(Math.abs(diff)) }) : null,
+          el("strong", { class: "num", text: fmtNum(w.kg) + " kg" }),
+          el("button", { type: "button", class: "ghost", "aria-label": "Eintrag vom " + fmtDate(w.date, true) + " löschen", text: "✕", onclick: () => delWeight(w) }))));
+    });
+    if (!ws.length) list.append(el("li", { class: "empty", text: state.wLoaded ? "Noch keine Einträge." : "Lädt …" }));
+    $("w-more").hidden = rev.length <= state.wShow;
+  }
+  const pendingDelete = new Map();
+  function confirmTap(key, btn, run) {
+    // two-tap delete: first tap arms, second confirms
+    if (pendingDelete.get(key)) { pendingDelete.delete(key); run(); return; }
+    pendingDelete.set(key, true); btn.textContent = "Löschen?"; btn.style.color = "var(--bad)";
+    setTimeout(() => { if (pendingDelete.get(key)) { pendingDelete.delete(key); renderAll(); } }, 3000);
+  }
+  function delWeight(w) {
+    const btn = event.currentTarget;
+    confirmTap("w" + w.date, btn, async () => { if (await write((db) => db.doc("weights/" + w.date).delete())) toast("Eintrag gelöscht"); });
+  }
+  $("weight-form").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const date = $("w-date").value, kg = parseNum($("w-kg").value);
+    if (!date) return toast("Bitte ein Datum wählen.");
+    if (!(kg > 20 && kg < 400)) return toast("Bitte ein Gewicht zwischen 20 und 400 kg eingeben.");
+    const exists = state.weights.some((w) => w.date === date);
+    $("w-save").disabled = true;
+    const ok = await write((db) => db.doc("weights/" + date).set({ date, kg: Math.round(kg * 100) / 100, updatedAt: new Date().toISOString() }));
+    $("w-save").disabled = false;
+    if (ok) { $("w-kg").value = ""; toast(exists ? "Gewicht aktualisiert" : "Gewicht gespeichert"); }
+  });
+  $("w-range").addEventListener("click", (e) => {
+    const b = e.target.closest("button"); if (!b) return;
+    state.wDays = Number(b.dataset.days);
+    for (const x of $("w-range").querySelectorAll("button")) x.setAttribute("aria-pressed", String(x === b));
+    try { localStorage.setItem("wDays", String(state.wDays)); } catch {}
+    renderWeight();
+  });
+  $("w-more").addEventListener("click", () => { state.wShow += 30; renderWeight(); });
+
+  // ---------- TRAINING ----------
+  const sortedWorkouts = () => state.workouts.slice().sort((a, b) => b.date.localeCompare(a.date) || (b.createdAt || "").localeCompare(a.createdAt || ""));
+  function exerciseNames() {
+    const seen = new Map();
+    for (const w of sortedWorkouts()) for (const ex of w.exercises || []) { const k = ex.name.trim().toLowerCase(); if (k && !seen.has(k)) seen.set(k, ex.name.trim()); }
+    return [...seen.values()];
+  }
+  function suggestNames() {
+    const names = exerciseNames(); const have = new Set(names.map((n) => n.toLowerCase()));
+    for (const t of state.templates) for (const n of t.exercises) if (!have.has(n.toLowerCase())) { have.add(n.toLowerCase()); names.push(n); }
+    return names;
+  }
+  function applyTemplate(t) {
+    $("t-title").value = t.name;
+    $("t-rows").replaceChildren();
+    for (const n of t.exercises) addRow({ name: n, prefill: true });
+    state.activeTpl = t.id; renderTemplates();
+  }
+  function renderTemplates() {
+    const box = $("t-tpls");
+    box.replaceChildren(...state.templates.map((t) => el("button", { type: "button", "aria-pressed": String(state.activeTpl === t.id), text: t.name, onclick: () => applyTemplate(t) })));
+  }
+  function lastFor(name, excludeId) {
+    const k = name.trim().toLowerCase(); if (!k) return null;
+    for (const w of sortedWorkouts()) { if (w.id === excludeId) continue; const exs = (w.exercises || []).filter((e) => e.name.trim().toLowerCase() === k); if (exs.length) return { w, exs }; }
+    return null;
+  }
+  const setText = (e) => `${e.sets} × ${e.reps}` + (e.kg ? ` @ ${fmtKg(e.kg)} kg` : " (ohne Gewicht)");
+
+  function addRow(data = {}) {
+    const name = el("input", { type: "text", list: "ex-names", placeholder: "Übung, z. B. Bankdrücken", "aria-label": "Übung" });
+    const kg = el("input", { type: "text", inputmode: "decimal", class: "num", placeholder: "kg", "aria-label": "Gewicht in kg" });
+    const sets = el("input", { type: "text", inputmode: "numeric", class: "num", placeholder: "Sätze", "aria-label": "Sätze" });
+    const reps = el("input", { type: "text", inputmode: "numeric", class: "num", placeholder: "Wdh.", "aria-label": "Wiederholungen" });
+    name.value = data.name || ""; kg.value = data.kg != null && data.kg !== "" ? String(data.kg).replace(".", ",") : ""; sets.value = data.sets || ""; reps.value = data.reps || "";
+    const hint = el("div", { class: "hint" });
+    const row = el("div", { class: "ex" },
+      el("label", { class: "name" }, "Übung", name),
+      el("label", {}, "Gewicht (kg)", kg),
+      el("label", {}, "Sätze", sets),
+      el("label", {}, "Wdh.", reps),
+      el("button", { type: "button", class: "ghost", "aria-label": "Übung entfernen", text: "✕", onclick: () => { row.remove(); if (!$("t-rows").children.length) addRow(); } }),
+      hint);
+    const showHint = (prefill) => {
+      const l = lastFor(name.value, state.editId);
+      hint.textContent = l ? "Zuletzt " + fmtDate(l.w.date) + ": " + l.exs.map(setText).join(", ") : "";
+      if (prefill && l && !kg.value && !sets.value && !reps.value) { const e = l.exs[0]; kg.value = e.kg ? String(e.kg).replace(".", ",") : ""; sets.value = e.sets; reps.value = e.reps; }
+    };
+    name.addEventListener("change", () => showHint(true));
+    row._get = () => ({ name: name.value.trim(), kg: parseNum(kg.value), sets: parseNum(sets.value), reps: parseNum(reps.value) });
+    $("t-rows").append(row);
+    if (data.name) showHint(!!data.prefill);
+    return name;
+  }
+  function resetForm() {
+    state.editId = null; state.activeTpl = null; renderTemplates();
+    $("t-form-title").textContent = "Training eintragen"; $("t-save").textContent = "Training speichern"; $("t-cancel").hidden = true;
+    $("t-date").value = today(); $("t-title").value = "";
+    $("t-rows").replaceChildren(); addRow();
+  }
+  function fillForm(w, asNew) {
+    state.editId = asNew ? null : w.id;
+    $("t-form-title").textContent = asNew ? "Training wiederholen" : "Training bearbeiten";
+    $("t-save").textContent = asNew ? "Training speichern" : "Änderungen speichern";
+    $("t-cancel").hidden = false;
+    $("t-date").value = asNew ? today() : w.date; $("t-title").value = w.title || "";
+    $("t-rows").replaceChildren(); for (const e of w.exercises || []) addRow(e); if (!(w.exercises || []).length) addRow();
+    $("t-form").scrollIntoView({ behavior: "smooth", block: "start" });
+  }
+  $("t-add").addEventListener("click", () => addRow().focus());
+  $("t-cancel").addEventListener("click", resetForm);
+  $("t-form").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const date = $("t-date").value; if (!date) return toast("Bitte ein Datum wählen.");
+    const rows = [...$("t-rows").children].map((r) => r._get()).filter((r) => r.name || !isNaN(r.kg) || !isNaN(r.sets) || !isNaN(r.reps));
+    if (!rows.length) return toast("Trag mindestens eine Übung ein.");
+    for (const r of rows) {
+      if (!r.name) return toast("Eine Übung hat keinen Namen.");
+      if (!(r.sets >= 1 && r.sets <= 50 && Number.isInteger(r.sets))) return toast(`„${r.name}“: Sätze als ganze Zahl eingeben.`);
+      if (!(r.reps >= 1 && r.reps <= 500 && Number.isInteger(r.reps))) return toast(`„${r.name}“: Wiederholungen als ganze Zahl eingeben.`);
+      if (isNaN(r.kg)) r.kg = 0;
+      if (r.kg < 0 || r.kg > 1000) return toast(`„${r.name}“: Gewicht prüfen.`);
+      r.kg = Math.round(r.kg * 100) / 100;
+    }
+    const body = { date, title: $("t-title").value.trim(), exercises: rows, updatedAt: new Date().toISOString() };
+    const editing = state.editId;
+    const existing = editing && state.workouts.find((w) => w.id === editing);
+    body.createdAt = existing && existing.createdAt ? existing.createdAt : new Date().toISOString();
+    $("t-save").disabled = true;
+    const ok = await write((db) => editing ? db.doc("workouts/" + editing).set(body) : db.collection("workouts").doc().set(body));
+    $("t-save").disabled = false;
+    if (ok) { toast(editing ? "Training aktualisiert" : "Training gespeichert"); resetForm(); }
+  });
+  function renderTraining() {
+    renderTemplates();
+    const dl = $("ex-names"); dl.replaceChildren(...suggestNames().map((n) => { const o = document.createElement("option"); o.value = n; return o; }));
+    const list = $("t-list"); list.replaceChildren();
+    const ws = sortedWorkouts();
+    if (!ws.length) list.append(el("div", { class: "empty", text: state.tLoaded ? "Noch keine Trainings. Trag oben dein erstes ein." : "Lädt …" }));
+    for (const w of ws.slice(0, state.tShow)) {
+      const vol = (w.exercises || []).reduce((a, e) => a + (e.kg || 0) * e.reps * e.sets, 0);
+      const tbody = el("tbody");
+      for (const e of w.exercises || []) tbody.append(el("tr", {}, el("td", { text: e.name }), el("td", { text: setText(e) })));
+      const delBtn = el("button", { type: "button", class: "ghost", text: "Löschen" });
+      delBtn.addEventListener("click", () => confirmTap("t" + w.id, delBtn, async () => { if (await write((db) => db.doc("workouts/" + w.id).delete())) { if (state.editId === w.id) resetForm(); toast("Training gelöscht"); } }));
+      list.append(el("div", { class: "workout" },
+        el("div", { class: "workout-head" },
+          el("div", {}, el("strong", { text: fmtDate(w.date) + (w.title ? " · " + w.title : "") }), " ", el("small", { class: "num", text: vol ? fmtNum(vol, 0) + " kg Volumen" : "" })),
+          el("div", { class: "mini-actions" },
+            el("button", { type: "button", class: "ghost", text: "Wiederholen", onclick: () => fillForm(w, true) }),
+            el("button", { type: "button", class: "ghost", text: "Bearbeiten", onclick: () => fillForm(w, false) }),
+            delBtn)),
+        el("table", {}, tbody)));
+    }
+    $("t-more").hidden = ws.length <= state.tShow;
+  }
+  $("t-more").addEventListener("click", () => { state.tShow += 20; renderTraining(); });
+
+  // ---------- PROGRESS ----------
+  const epley = (kg, reps) => reps === 1 ? kg : kg * (1 + reps / 30);
+  function renderProgress() {
+    const sel = $("p-ex"); const names = exerciseNames();
+    const cur = sel.value || (() => { try { return localStorage.getItem("pEx") || ""; } catch { return ""; } })();
+    sel.replaceChildren(...names.map((n) => { const o = document.createElement("option"); o.value = n; o.textContent = n; return o; }));
+    if (!names.length) { sel.append(el("option", { value: "", text: state.tLoaded ? "Noch keine Übungen" : "Lädt …" })); }
+    const pick = names.find((n) => n.toLowerCase() === cur.toLowerCase()) || names[0] || "";
+    sel.value = pick;
+    const k = pick.toLowerCase();
+    const sessions = [];
+    for (const w of state.workouts.slice().sort((a, b) => a.date.localeCompare(b.date))) {
+      const exs = (w.exercises || []).filter((e) => e.name.trim().toLowerCase() === k);
+      if (!exs.length) continue;
+      const max = Math.max(...exs.map((e) => e.kg || 0));
+      const rm = Math.max(...exs.map((e) => epley(e.kg || 0, e.reps)));
+      const vol = exs.reduce((a, e) => a + (e.kg || 0) * e.reps * e.sets, 0);
+      sessions.push({ date: w.date, x: parseDate(w.date).getTime(), max, rm, vol, exs });
+    }
+    const best = sessions.reduce((b, s) => (!b || s.max > b.max ? s : b), null);
+    const bestRm = sessions.reduce((b, s) => Math.max(b, s.rm), 0);
+    const last = sessions[sessions.length - 1];
+    $("p-max").textContent = best ? fmtKg(best.max) + " kg" : "–";
+    $("p-max-d").textContent = best ? "am " + fmtDate(best.date, true) : "";
+    $("p-1rm").textContent = bestRm ? fmtNum(bestRm) + " kg" : "–";
+    $("p-count").textContent = sessions.length || "–";
+    $("p-last").textContent = last ? fmtKg(last.max) + " kg" : "–";
+    $("p-last-d").textContent = last ? fmtDate(last.date, true) : "";
+    const empty = state.tLoaded ? "Sobald du Trainings einträgst, siehst du hier den Fortschritt pro Übung." : "Lädt …";
+    chart($("p-chart"), [
+      { points: sessions.map((s) => ({ x: s.x, y: s.rm })), color: "var(--avg)", width: 1.5, dash: true, name: "1RM geschätzt" },
+      { points: sessions.map((s) => ({ x: s.x, y: s.max })), color: "var(--accent)", width: 2.5, dots: true, endpoint: true, name: "schwerster Satz", fmt: (v) => fmtKg(v) + " kg" },
+    ], { label: "Höchstes Gewicht pro Training", minSpan: 5, empty });
+    chart($("p-vol"), [{ points: sessions.map((s) => ({ x: s.x, y: s.vol })), color: "var(--accent)", bars: true, name: "Volumen", fmt: (v) => fmtNum(v, 0) + " kg" }], { label: "Volumen pro Training", zero: true, empty, height: 180 });
+    const tb = $("p-table"); tb.replaceChildren();
+    for (const s of sessions.slice().reverse().slice(0, 30)) tb.append(el("tr", {}, el("td", { text: fmtDate(s.date, true) }), el("td", { text: s.exs.map(setText).join(", ") }), el("td", { text: fmtNum(s.vol, 0) + " kg" })));
+  }
+  $("p-ex").addEventListener("change", () => { try { localStorage.setItem("pEx", $("p-ex").value); } catch {} renderProgress(); });
+
+  // ---------- render + boot ----------
+  function renderAll() {
+    if (state.view === "gewicht") renderWeight();
+    if (state.view === "training") renderTraining();
+    if (state.view === "fortschritt") renderProgress();
+  }
+  let rT; window.addEventListener("resize", () => { clearTimeout(rT); rT = setTimeout(renderAll, 150); });
+
+  try { const d = Number(localStorage.getItem("wDays")); if ([30, 90, 365, 0].includes(d) && localStorage.getItem("wDays") !== null) { state.wDays = d; for (const x of $("w-range").querySelectorAll("button")) x.setAttribute("aria-pressed", String(Number(x.dataset.days) === d)); } } catch {}
+  $("w-date").value = today();
+  resetForm();
+
+  // ---------- Firebase: Login + Datenbank ----------
+  const showApp = (on) => {
+    $("login").hidden = on; $("nav").hidden = !on; $("account").hidden = !on;
+    for (const name of views) $("view-" + name).hidden = !on || name !== (state.view || "gewicht");
+  };
+  for (const name of views) $("view-" + name).hidden = true;
+  const routeOrig = route;
+  window.removeEventListener("hashchange", route);
+  window.addEventListener("hashchange", () => { if (state.db) routeOrig(); });
+
+  if (!firebaseConfig.projectId || firebaseConfig.projectId.includes("HIER_")) {
+    setStatus("err", "Nicht eingerichtet");
+    $("nodb").textContent = "Die Firebase-Konfiguration fehlt noch. Trag oben in index.html (firebaseConfig) die Werte aus deiner Firebase-Konsole ein.";
+    $("nodb").hidden = false; return;
+  }
+  const app = initializeApp(firebaseConfig);
+  const auth = getAuth(app);
+  setPersistence(auth, browserLocalPersistence).catch(() => {});
+  let fdb;
+  try { fdb = initializeFirestore(app, { localCache: persistentLocalCache({ tabManager: persistentMultipleTabManager() }) }); }
+  catch { fdb = initializeFirestore(app, {}); }
+
+  // Gleiche Schnittstelle wie im alten Tracker. Schreibvorgänge landen sofort lokal
+  // (auch offline im Studio) und werden im Hintergrund synchronisiert.
+  const bg = (p) => { p.catch((e) => { toast(errMsg(e)); if (e && e.code === "permission-denied") setStatus("err", "Kein Zugriff"); }); return Promise.resolve(); };
+  const db = {
+    doc: (p) => ({ set: (o) => bg(setDoc(fDoc(fdb, p), o)), delete: () => bg(deleteDoc(fDoc(fdb, p))) }),
+    collection: (n) => ({
+      doc: () => { const r = fDoc(fCol(fdb, n)); return { id: r.id, set: (o) => bg(setDoc(r, o)) }; },
+      onSnapshot: (cb, err) => fSnap(fCol(fdb, n), { includeMetadataChanges: true }, cb, err),
+    }),
+  };
+
+  const DEFAULT_TEMPLATES = [
+    { id: "brust-arme", name: "Brust & Arme", order: 1, exercises: ["Bankdrücken", "Schrägbank", "Butterfly", "Trizepsdrücken", "Trizeps über Kopf", "SZ Curls", "Hammercurls"] },
+    { id: "ruecken-schulter", name: "Rücken & Schulter", order: 2, exercises: ["Langhantelrudern", "Latzug", "Rudern eng", "Schulterdrücken", "Reverse Butterfly", "Seitheben"] },
+    { id: "beine", name: "Beine", order: 3, exercises: ["Beinpresse", "Ausfallschritte", "Beinstrecker", "Beinbeuger", "Abduktoren", "Adduktoren", "Stehende Waden"] },
+  ];
+
+  $("login-btn").addEventListener("click", async () => {
+    const provider = new GoogleAuthProvider();
+    provider.setCustomParameters({ prompt: "select_account" });
+    try { await signInWithPopup(auth, provider); }
+    catch (e) {
+      const c = e && e.code;
+      if (c === "auth/popup-blocked" || c === "auth/operation-not-supported-in-this-environment" || c === "auth/cancelled-popup-request") { try { await signInWithRedirect(auth, provider); } catch (e2) { toast("Anmeldung fehlgeschlagen."); } }
+      else if (c === "auth/unauthorized-domain") toast("Diese Adresse ist in Firebase noch nicht freigegeben (Authorized domains).");
+      else if (c !== "auth/popup-closed-by-user") toast("Anmeldung fehlgeschlagen.");
+    }
+  });
+  $("logout-btn").addEventListener("click", async () => { await signOut(auth); location.reload(); });
+
+  // ---------- Export / Import ----------
+  $("exp-btn").addEventListener("click", () => {
+    const data = { app: "gewicht-training", exportedAt: new Date().toISOString(), weights: state.weights, workouts: state.workouts, templates: state.templates };
+    const a = el("a", { href: URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: "application/json" })), download: "tracker-backup-" + today() + ".json" });
+    document.body.append(a); a.click(); a.remove();
+  });
+  $("imp-btn").addEventListener("click", () => $("imp-file").click());
+  $("imp-file").addEventListener("change", async (e) => {
+    const f = e.target.files[0]; e.target.value = ""; if (!f) return;
+    let data; try { data = JSON.parse(await f.text()); } catch { return toast("Die Datei ist kein gültiges JSON."); }
+    const isDate = (s) => typeof s === "string" && /^\d{4}-\d{2}-\d{2}$/.test(s);
+    const ops = [];
+    for (const w of data.weights || []) if (w && isDate(w.date) && typeof w.kg === "number") ops.push(["weights/" + w.date, { date: w.date, kg: w.kg, updatedAt: w.updatedAt || new Date().toISOString() }]);
+    for (const w of data.workouts || []) if (w && isDate(w.date) && Array.isArray(w.exercises)) {
+      const id = typeof w.id === "string" && /^[\w-]{1,100}$/.test(w.id) ? w.id : fDoc(fCol(fdb, "workouts")).id;
+      const { id: _drop, ...body } = w;
+      ops.push(["workouts/" + id, { ...body, exercises: w.exercises.filter((x) => x && typeof x.name === "string").map((x) => ({ name: x.name, kg: Number(x.kg) || 0, sets: Number(x.sets) || 0, reps: Number(x.reps) || 0 })) }]);
+    }
+    for (const t of data.templates || []) if (t && typeof t.id === "string" && /^[\w-]{1,100}$/.test(t.id) && typeof t.name === "string" && Array.isArray(t.exercises)) ops.push(["templates/" + t.id, { name: t.name, order: Number(t.order) || 0, exercises: t.exercises.filter((n) => typeof n === "string") }]);
+    if (!ops.length) return toast("Keine Einträge in der Datei gefunden.");
+    try {
+      for (let k = 0; k < ops.length; k += 400) { const b = writeBatch(fdb); for (const [p, o] of ops.slice(k, k + 400)) b.set(fDoc(fdb, p), o); await b.commit(); }
+      toast(ops.length + " Einträge importiert");
+    } catch (err) { toast(errMsg(err)); }
+  });
+
+  let started = false;
+  onAuthStateChanged(auth, (user) => {
+    if (!user) { setStatus("", "Nicht angemeldet"); showApp(false); return; }
+    $("acc-who").textContent = "Angemeldet als " + (user.email || user.displayName || "Google-Konto");
+    if (started) return; started = true;
+    state.db = db; showApp(true); setStatus("", "Verbinde …"); routeOrig();
+    let confirmed = 0;
+    const timer = setTimeout(() => { if (confirmed < 2) setStatus("err", navigator.onLine ? "Keine Verbindung" : "Offline – wird später synchronisiert"); }, 10000);
+    const onErr = (e) => {
+      clearTimeout(timer);
+      const denied = e && e.code === "permission-denied";
+      setStatus("err", denied ? "Kein Zugriff" : "Verbindung getrennt");
+      if (denied) { $("nodb").textContent = "Dieses Google-Konto hat keinen Zugriff auf die Daten. Melde dich unten ab und mit deinem eigenen Konto wieder an."; $("nodb").hidden = false; }
+      state.wLoaded = state.tLoaded = true; renderAll();
+    };
+    const markConfirmed = (snap, key) => { if (!snap.metadata.fromCache && !state[key + "Conf"]) { state[key + "Conf"] = true; confirmed++; if (confirmed === 2) { clearTimeout(timer); setStatus("ok", "Synchronisiert"); } } };
+    let seeded = false;
+    db.collection("weights").onSnapshot((snap) => {
+      state.weights = snap.docs.map((d) => d.data()).filter((d) => d && typeof d.date === "string" && typeof d.kg === "number");
+      state.wLoaded = true; markConfirmed(snap, "w"); renderAll();
+    }, onErr);
+    db.collection("workouts").onSnapshot((snap) => {
+      state.workouts = snap.docs.map((d) => ({ id: d.id, ...d.data() })).filter((w) => typeof w.date === "string" && Array.isArray(w.exercises))
+        .map((w) => ({ ...w, exercises: w.exercises.filter((e) => e && typeof e.name === "string").map((e) => ({ name: e.name, kg: Number(e.kg) || 0, sets: Number(e.sets) || 0, reps: Number(e.reps) || 0 })) }));
+      state.tLoaded = true; markConfirmed(snap, "t"); renderAll();
+    }, onErr);
+    db.collection("templates").onSnapshot((snap) => {
+      state.templates = snap.docs.map((d) => ({ id: d.id, ...d.data() })).filter((t) => typeof t.name === "string" && Array.isArray(t.exercises))
+        .map((t) => ({ ...t, exercises: t.exercises.filter((n) => typeof n === "string") })).sort((a, b) => (a.order || 0) - (b.order || 0));
+      if (snap.empty && !snap.metadata.fromCache && !seeded) { seeded = true; const b = writeBatch(fdb); for (const { id, ...t } of DEFAULT_TEMPLATES) b.set(fDoc(fdb, "templates/" + id), t); b.commit().catch(() => {}); }
+      renderAll();
+    }, () => {});
+  });
+})();
+</script>
+</body>
+</html>
