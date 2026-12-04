@@ -238,7 +238,7 @@ table.hist td { padding: 7px 8px 7px 0; border-bottom: 1px solid var(--line); fo
       <label>Übung<select id="p-ex"></select></label>
       <div class="stats" id="p-stats">
         <div class="stat"><span class="label">Bestes Gewicht</span><b id="p-max">–</b><small id="p-max-d"></small></div>
-        <div class="stat"><span class="label">Geschätztes 1RM</span><b id="p-1rm">–</b><small>nach Epley</small></div>
+        <div class="stat"><span class="label">Geschätztes 1RM</span><b id="p-1rm">–</b><small title="Epley-Formel: Gewicht × (1 + Wdh. ÷ 30)">Schätzung für 1 Wiederholung</small></div>
         <div class="stat"><span class="label">Einheiten</span><b id="p-count">–</b><small>mit dieser Übung</small></div>
         <div class="stat"><span class="label">Zuletzt</span><b id="p-last">–</b><small id="p-last-d"></small></div>
       </div>
@@ -255,7 +255,7 @@ table.hist td { padding: 7px 8px 7px 0; border-bottom: 1px solid var(--line); fo
     </div>
     <div class="card">
       <h2>Verlauf</h2>
-      <div class="table-wrap"><table class="hist"><thead><tr><th>Datum</th><th>Sätze</th><th>Volumen</th></tr></thead><tbody id="p-table"></tbody></table></div>
+      <div class="table-wrap"><table class="hist"><thead><tr><th>Datum</th><th>Sätze</th><th>Volumen</th><th></th></tr></thead><tbody id="p-table"></tbody></table></div>
     </div>
   </section>
 
@@ -467,6 +467,7 @@ import { initializeFirestore, persistentLocalCache, persistentMultipleTabManager
         el("span", { style: "display:flex;align-items:center;gap:10px" },
           diff != null ? el("small", { class: "num " + (diff > 0.05 ? "up" : diff < -0.05 ? "down" : ""), text: (diff > 0 ? "+" : diff < 0 ? "−" : "±") + fmtNum(Math.abs(diff)) }) : null,
           el("strong", { class: "num", text: fmtNum(w.kg) + " kg" }),
+          el("button", { type: "button", class: "ghost", "aria-label": "Eintrag vom " + fmtDate(w.date, true) + " bearbeiten", title: "Bearbeiten", text: "✎", onclick: () => { $("w-date").value = w.date; $("w-kg").value = String(w.kg).replace(".", ","); $("w-save").textContent = "Ändern"; $("w-kg").focus(); $("w-kg").select(); $("weight-form").scrollIntoView({ behavior: "smooth", block: "center" }); } }),
           el("button", { type: "button", class: "ghost", "aria-label": "Eintrag vom " + fmtDate(w.date, true) + " löschen", text: "✕", onclick: () => delWeight(w) }))));
     });
     if (!ws.length) list.append(el("li", { class: "empty", text: state.wLoaded ? "Noch keine Einträge." : "Lädt …" }));
@@ -492,7 +493,7 @@ import { initializeFirestore, persistentLocalCache, persistentMultipleTabManager
     $("w-save").disabled = true;
     const ok = await write((db) => db.doc("weights/" + date).set({ date, kg: Math.round(kg * 100) / 100, updatedAt: new Date().toISOString() }));
     $("w-save").disabled = false;
-    if (ok) { $("w-kg").value = ""; toast(exists ? "Gewicht aktualisiert" : "Gewicht gespeichert"); }
+    if (ok) { $("w-kg").value = ""; $("w-save").textContent = "Speichern"; toast(exists ? "Gewicht aktualisiert" : "Gewicht gespeichert"); }
   });
   $("w-range").addEventListener("click", (e) => {
     const b = e.target.closest("button"); if (!b) return;
@@ -638,7 +639,7 @@ import { initializeFirestore, persistentLocalCache, persistentMultipleTabManager
       const max = Math.max(...exs.map((e) => e.kg || 0));
       const rm = Math.max(...exs.map((e) => epley(e.kg || 0, e.reps)));
       const vol = exs.reduce((a, e) => a + (e.kg || 0) * e.reps * e.sets, 0);
-      sessions.push({ date: w.date, x: parseDate(w.date).getTime(), max, rm, vol, exs });
+      sessions.push({ w, date: w.date, x: parseDate(w.date).getTime(), max, rm, vol, exs });
     }
     const best = sessions.reduce((b, s) => (!b || s.max > b.max ? s : b), null);
     const bestRm = sessions.reduce((b, s) => Math.max(b, s.rm), 0);
@@ -656,7 +657,7 @@ import { initializeFirestore, persistentLocalCache, persistentMultipleTabManager
     ], { label: "Höchstes Gewicht pro Training", minSpan: 5, empty });
     chart($("p-vol"), [{ points: sessions.map((s) => ({ x: s.x, y: s.vol })), color: "var(--accent)", bars: true, name: "Volumen", fmt: (v) => fmtNum(v, 0) + " kg" }], { label: "Volumen pro Training", zero: true, empty, height: 180 });
     const tb = $("p-table"); tb.replaceChildren();
-    for (const s of sessions.slice().reverse().slice(0, 30)) tb.append(el("tr", {}, el("td", { text: fmtDate(s.date, true) }), el("td", { text: s.exs.map(setText).join(", ") }), el("td", { text: fmtNum(s.vol, 0) + " kg" })));
+    for (const s of sessions.slice().reverse().slice(0, 30)) tb.append(el("tr", {}, el("td", { text: fmtDate(s.date, true) }), el("td", { text: s.exs.map(setText).join(", ") }), el("td", { text: fmtNum(s.vol, 0) + " kg" }), el("td", {}, el("button", { type: "button", class: "ghost", "aria-label": "Training vom " + fmtDate(s.date, true) + " bearbeiten", text: "Bearbeiten", onclick: () => { location.hash = "#training"; setTimeout(() => fillForm(s.w, false), 50); } }))));
   }
   $("p-ex").addEventListener("change", () => { try { localStorage.setItem("pEx", $("p-ex").value); } catch {} renderProgress(); });
 
@@ -670,6 +671,7 @@ import { initializeFirestore, persistentLocalCache, persistentMultipleTabManager
 
   try { const d = Number(localStorage.getItem("wDays")); if ([30, 90, 365, 0].includes(d) && localStorage.getItem("wDays") !== null) { state.wDays = d; for (const x of $("w-range").querySelectorAll("button")) x.setAttribute("aria-pressed", String(Number(x.dataset.days) === d)); } } catch {}
   $("w-date").value = today();
+  $("w-date").addEventListener("change", () => { $("w-save").textContent = state.weights.some((w) => w.date === $("w-date").value) ? "Ändern" : "Speichern"; });
   resetForm();
 
   // ---------- Firebase: Login + Datenbank ----------
