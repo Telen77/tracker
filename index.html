@@ -104,13 +104,14 @@ ul.list { list-style: none; margin: 0; padding: 0; display: grid; }
 ul.list li { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 8px 0; border-top: 1px solid var(--line); min-width: 0; }
 ul.list li:first-child { border-top: 0; }
 .ex-rows { display: grid; gap: 10px; }
-.ex { display: grid; grid-template-columns: minmax(0, 2.2fr) repeat(3, minmax(0, 1fr)) auto; gap: 8px; align-items: end; padding-bottom: 10px; border-bottom: 1px dashed var(--line); }
+.ex { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; align-items: end; padding-bottom: 12px; border-bottom: 1px dashed var(--line); }
 .ex .hint { grid-column: 1 / -1; font-size: .78rem; color: var(--muted); margin-top: -2px; }
 .ex .hint:empty { display: none; }
-@media (max-width: 560px) {
-  .ex { grid-template-columns: repeat(3, minmax(0, 1fr)) auto; }
-  .ex .name { grid-column: 1 / -1; }
-}
+.sets { grid-column: 1 / -1; display: grid; gap: 6px; }
+.set { display: grid; grid-template-columns: 3.4rem minmax(0, 1fr) minmax(0, 1fr) 40px; gap: 8px; align-items: center; font-size: .82rem; color: var(--muted); font-weight: 500; }
+.set-head { font-size: .78rem; }
+.set button.ghost { min-height: 44px; }
+.ex .add-set { justify-self: start; min-height: 38px; padding: 6px 12px; font-size: .88rem; }
 .actions { display: flex; gap: 10px; flex-wrap: wrap; }
 .tpl { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
 .tpl:empty { display: none; }
@@ -532,28 +533,71 @@ import { initializeFirestore, persistentLocalCache, persistentMultipleTabManager
     return null;
   }
   const setText = (e) => `${e.sets} × ${e.reps}` + (e.kg ? ` @ ${fmtKg(e.kg)} kg` : " (ohne Gewicht)");
+  const setLines = (exs) => exs.map((e) => el("div", { text: setText(e) }));
 
+  // Gespeichert wird weiterhin {name, kg, sets, reps}: gleiche aufeinanderfolgende Sätze werden zusammengefasst,
+  // abweichende Sätze sind weitere Einträge mit demselben Namen. Das Formular zeigt jeden Satz einzeln.
+  function groupExercises(exercises) {
+    const groups = [];
+    for (const e of exercises || []) {
+      const g = groups[groups.length - 1];
+      if (g && g.name.trim().toLowerCase() === e.name.trim().toLowerCase()) g.exs.push(e); else groups.push({ name: e.name, exs: [e] });
+    }
+    return groups;
+  }
+  const expandSets = (exs) => exs.flatMap((e) => Array.from({ length: Math.max(1, e.sets || 1) }, () => ({ kg: e.kg || 0, reps: e.reps })));
+  function compressSets(name, sets) {
+    const out = [];
+    for (const s of sets) {
+      const l = out[out.length - 1];
+      if (l && l.kg === s.kg && l.reps === s.reps) l.sets++; else out.push({ name, kg: s.kg, sets: 1, reps: s.reps });
+    }
+    return out;
+  }
+
+  // data: { name, exs?: gespeicherte Einträge dieser Übung, prefill?: Werte vom letzten Mal übernehmen }
   function addRow(data = {}) {
     const name = el("input", { type: "text", list: "ex-names", placeholder: "Übung, z. B. Bankdrücken", "aria-label": "Übung" });
-    const kg = el("input", { type: "text", inputmode: "decimal", class: "num", placeholder: "kg", "aria-label": "Gewicht in kg" });
-    const sets = el("input", { type: "text", inputmode: "numeric", class: "num", placeholder: "Sätze", "aria-label": "Sätze" });
-    const reps = el("input", { type: "text", inputmode: "numeric", class: "num", placeholder: "Wdh.", "aria-label": "Wiederholungen" });
-    name.value = data.name || ""; kg.value = data.kg != null && data.kg !== "" ? String(data.kg).replace(".", ",") : ""; sets.value = data.sets || ""; reps.value = data.reps || "";
+    name.value = data.name || "";
     const hint = el("div", { class: "hint" });
+    const box = el("div", { class: "sets" }, el("div", { class: "set set-head", "aria-hidden": "true" }, el("span", { text: "Satz" }), el("span", { text: "Gewicht (kg)" }), el("span", { text: "Wdh." })));
+    const setRows = () => [...box.children].slice(1);
+    const isBlank = () => setRows().every((r) => !r._kg.value.trim() && !r._reps.value.trim());
+    const renumber = () => setRows().forEach((r, i) => {
+      r._no.textContent = i + 1 + ".";
+      r._kg.setAttribute("aria-label", `Satz ${i + 1}: Gewicht in kg`);
+      r._reps.setAttribute("aria-label", `Satz ${i + 1}: Wiederholungen`);
+      r._del.setAttribute("aria-label", `Satz ${i + 1} entfernen`);
+    });
+    const addSet = (kgText = "", repsText = "") => {
+      const no = el("span", { class: "num" });
+      const kg = el("input", { type: "text", inputmode: "decimal", class: "num", placeholder: "kg" });
+      const reps = el("input", { type: "text", inputmode: "numeric", class: "num", placeholder: "Wdh." });
+      kg.value = kgText; reps.value = repsText;
+      const del = el("button", { type: "button", class: "ghost", text: "−", onclick: () => { r.remove(); if (!setRows().length) addSet(); renumber(); } });
+      const r = el("div", { class: "set" }, no, kg, reps, del);
+      r._no = no; r._kg = kg; r._reps = reps; r._del = del;
+      box.append(r); renumber();
+    };
+    const fillSets = (exs) => {
+      const sets = expandSets(exs), weighted = sets.some((s) => s.kg);
+      for (const r of setRows()) r.remove();
+      for (const s of sets) addSet(weighted ? String(s.kg).replace(".", ",") : "", s.reps ? String(s.reps) : "");
+    };
+    if (data.exs && data.exs.length) fillSets(data.exs); else addSet();
     const row = el("div", { class: "ex" },
       el("label", { class: "name" }, "Übung", name),
-      el("label", {}, "Gewicht (kg)", kg),
-      el("label", {}, "Sätze", sets),
-      el("label", {}, "Wdh.", reps),
       el("button", { type: "button", class: "ghost", "aria-label": "Übung entfernen", text: "✕", onclick: () => { row.remove(); if (!$("t-rows").children.length) addRow(); } }),
-      hint);
+      hint, box,
+      el("button", { type: "button", class: "add-set", text: "+ Satz", onclick: () => { const l = setRows().pop(); addSet(l._kg.value, l._reps.value); } }));
     const showHint = (prefill) => {
       const l = lastFor(name.value, state.editId);
       hint.textContent = l ? "Zuletzt " + fmtDate(l.w.date) + ": " + l.exs.map(setText).join(", ") : "";
-      if (prefill && l && !kg.value && !sets.value && !reps.value) { const e = l.exs[0]; kg.value = e.kg ? String(e.kg).replace(".", ",") : ""; sets.value = e.sets; reps.value = e.reps; }
+      if (prefill && l && isBlank()) fillSets(l.exs);
     };
     name.addEventListener("change", () => showHint(true));
-    row._get = () => ({ name: name.value.trim(), kg: parseNum(kg.value), sets: parseNum(sets.value), reps: parseNum(reps.value) });
+    // Leere Sätze fallen weg; no ist die im Formular sichtbare Satznummer.
+    row._get = () => ({ name: name.value.trim(), sets: setRows().map((r, i) => ({ no: i + 1, kg: parseNum(r._kg.value), reps: parseNum(r._reps.value), blank: !r._kg.value.trim() && !r._reps.value.trim() })).filter((s) => !s.blank) });
     $("t-rows").append(row);
     if (data.name) showHint(!!data.prefill);
     return name;
@@ -570,7 +614,7 @@ import { initializeFirestore, persistentLocalCache, persistentMultipleTabManager
     $("t-save").textContent = asNew ? "Training speichern" : "Änderungen speichern";
     $("t-cancel").hidden = false;
     $("t-date").value = asNew ? today() : w.date; $("t-title").value = w.title || "";
-    $("t-rows").replaceChildren(); for (const e of w.exercises || []) addRow(e); if (!(w.exercises || []).length) addRow();
+    $("t-rows").replaceChildren(); for (const g of groupExercises(w.exercises)) addRow(g); if (!(w.exercises || []).length) addRow();
     $("t-form").scrollIntoView({ behavior: "smooth", block: "start" });
   }
   $("t-add").addEventListener("click", () => addRow().focus());
@@ -578,17 +622,22 @@ import { initializeFirestore, persistentLocalCache, persistentMultipleTabManager
   $("t-form").addEventListener("submit", async (e) => {
     e.preventDefault();
     const date = $("t-date").value; if (!date) return toast("Bitte ein Datum wählen.");
-    const rows = [...$("t-rows").children].map((r) => r._get()).filter((r) => r.name || !isNaN(r.kg) || !isNaN(r.sets) || !isNaN(r.reps));
+    const rows = [...$("t-rows").children].map((r) => r._get()).filter((r) => r.name || r.sets.length);
     if (!rows.length) return toast("Trag mindestens eine Übung ein.");
     for (const r of rows) {
       if (!r.name) return toast("Eine Übung hat keinen Namen.");
-      if (!(r.sets >= 1 && r.sets <= 50 && Number.isInteger(r.sets))) return toast(`„${r.name}“: Sätze als ganze Zahl eingeben.`);
-      if (!(r.reps >= 1 && r.reps <= 500 && Number.isInteger(r.reps))) return toast(`„${r.name}“: Wiederholungen als ganze Zahl eingeben.`);
-      if (isNaN(r.kg)) r.kg = 0;
-      if (r.kg < 0 || r.kg > 1000) return toast(`„${r.name}“: Gewicht prüfen.`);
-      r.kg = Math.round(r.kg * 100) / 100;
+      if (!r.sets.length) return toast(`„${r.name}“: Trag mindestens einen Satz ein.`);
+      if (r.sets.length > 50) return toast(`„${r.name}“: Höchstens 50 Sätze.`);
+      const weighted = r.sets.some((s) => s.kg > 0);
+      for (const s of r.sets) {
+        const at = `„${r.name}“, Satz ${s.no}: `;
+        if (!(s.reps >= 1 && s.reps <= 500 && Number.isInteger(s.reps))) return toast(at + "Wiederholungen als ganze Zahl eingeben.");
+        if (isNaN(s.kg)) { if (weighted) return toast(at + "Gewicht fehlt (0 für ohne Gewicht)."); s.kg = 0; }
+        if (s.kg < 0 || s.kg > 1000) return toast(at + "Gewicht prüfen.");
+        s.kg = Math.round(s.kg * 100) / 100;
+      }
     }
-    const body = { date, title: $("t-title").value.trim(), exercises: rows, updatedAt: new Date().toISOString() };
+    const body = { date, title: $("t-title").value.trim(), exercises: rows.flatMap((r) => compressSets(r.name, r.sets)), updatedAt: new Date().toISOString() };
     const editing = state.editId;
     const existing = editing && state.workouts.find((w) => w.id === editing);
     body.createdAt = existing && existing.createdAt ? existing.createdAt : new Date().toISOString();
@@ -606,7 +655,7 @@ import { initializeFirestore, persistentLocalCache, persistentMultipleTabManager
     for (const w of ws.slice(0, state.tShow)) {
       const vol = (w.exercises || []).reduce((a, e) => a + (e.kg || 0) * e.reps * e.sets, 0);
       const tbody = el("tbody");
-      for (const e of w.exercises || []) tbody.append(el("tr", {}, el("td", { text: e.name }), el("td", { text: setText(e) })));
+      for (const g of groupExercises(w.exercises)) tbody.append(el("tr", {}, el("td", { text: g.name }), el("td", {}, ...setLines(g.exs))));
       const delBtn = el("button", { type: "button", class: "ghost", text: "Löschen" });
       delBtn.addEventListener("click", () => confirmTap("t" + w.id, delBtn, async () => { if (await write((db) => db.doc("workouts/" + w.id).delete())) { if (state.editId === w.id) resetForm(); toast("Training gelöscht"); } }));
       list.append(el("div", { class: "workout" },
@@ -657,7 +706,7 @@ import { initializeFirestore, persistentLocalCache, persistentMultipleTabManager
     ], { label: "Höchstes Gewicht pro Training", minSpan: 5, empty });
     chart($("p-vol"), [{ points: sessions.map((s) => ({ x: s.x, y: s.vol })), color: "var(--accent)", bars: true, name: "Volumen", fmt: (v) => fmtNum(v, 0) + " kg" }], { label: "Volumen pro Training", zero: true, empty, height: 180 });
     const tb = $("p-table"); tb.replaceChildren();
-    for (const s of sessions.slice().reverse().slice(0, 30)) tb.append(el("tr", {}, el("td", { text: fmtDate(s.date, true) }), el("td", { text: s.exs.map(setText).join(", ") }), el("td", { text: fmtNum(s.vol, 0) + " kg" }), el("td", {}, el("button", { type: "button", class: "ghost", "aria-label": "Training vom " + fmtDate(s.date, true) + " bearbeiten", text: "Bearbeiten", onclick: () => { location.hash = "#training"; setTimeout(() => fillForm(s.w, false), 50); } }))));
+    for (const s of sessions.slice().reverse().slice(0, 30)) tb.append(el("tr", {}, el("td", { text: fmtDate(s.date, true) }), el("td", {}, ...setLines(s.exs)), el("td", { text: fmtNum(s.vol, 0) + " kg" }), el("td", {}, el("button", { type: "button", class: "ghost", "aria-label": "Training vom " + fmtDate(s.date, true) + " bearbeiten", text: "Bearbeiten", onclick: () => { location.hash = "#training"; setTimeout(() => fillForm(s.w, false), 50); } }))));
   }
   $("p-ex").addEventListener("change", () => { try { localStorage.setItem("pEx", $("p-ex").value); } catch {} renderProgress(); });
 
